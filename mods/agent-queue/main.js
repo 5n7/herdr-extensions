@@ -473,7 +473,7 @@ function agentRow(entry, look, act) {
                 .child(agentName(agent)),
             )
             .when(label, (el) =>
-              el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`· ${label}`)),
+              el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(label)),
             )
             .when(entry.marked, (el) => el.child(unreadPill(address, t, act))),
         )
