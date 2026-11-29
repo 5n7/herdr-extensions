@@ -1,4 +1,5 @@
-import { div } from "gpui-kit";
+import { div, image, svg } from "gpui-kit";
+import { h_flex } from "gpui-base";
 import { layout } from "herdr";
 
 // The app's sidebar mods draw a rail below this width.
@@ -27,4 +28,20 @@ export function alertDot(color, t) {
     .bg(color)
     .border(1)
     .border_color(t.chrome);
+}
+
+// A program's icon from the app's program table, as the agents list draws it:
+// a picture as is, a one-color glyph in the text color. Always `size` wide,
+// so names beside it line up.
+export function programIcon(program, size, t) {
+  return h_flex()
+    .size(size)
+    .flex_none()
+    .when(program?.icon, (el) =>
+      el.child(
+        program.tint
+          ? svg(program.icon).size(size).text_color(t.foreground)
+          : image(program.icon).w(size).h(size),
+      ),
+    );
 }

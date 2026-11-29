@@ -2,12 +2,13 @@
 // layout block holding it, `props.block` (default "usage"), to fit. A new
 // provider goes in `createProviders` and returns what ./limits.js describes.
 
-import { View, div, image, svg } from "gpui-kit";
+import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { checking, exec, home, knownAgents, layout, props, run, settings, theme } from "herdr";
 import { createClaude } from "./claude.js";
 import { ago, clock, compactUntil, hiddenAlert, longUntil, onLine, shown, tone } from "./limits.js";
-import { RAIL_PX, alertDot, findNode, sidebarPx } from "./sidebar.js";
+import { RAIL_PX, alertDot, findNode, programIcon, sidebarPx } from "./sidebar.js";
+import { load, save } from "./storage.js";
 
 const POLL_MS = 5 * 60_000;
 const ACCOUNTS_KEY = "usage.accounts";
@@ -249,22 +250,10 @@ function railLine(account, look) {
     );
 }
 
-// As the agents list draws it: a picture as is, a one-color glyph in the
-// text color.
 function accountIcon(account, look) {
   const { programs, t } = look;
-  const program = programs[account.icon];
-  return h_flex()
+  return programIcon(programs[account.icon], 14, t)
     .relative()
-    .size(14)
-    .flex_none()
-    .when(program?.icon, (el) =>
-      el.child(
-        program.tint
-          ? svg(program.icon).size(14).text_color(t.foreground)
-          : image(program.icon).w(14).h(14),
-      ),
-    )
     .when(hiddenAlert(account.limits), (el) => el.child(alertDot(t.ansi1, t)));
 }
 
@@ -276,16 +265,4 @@ function resetText(l, now) {
 
 function elementId(account) {
   return `usage-${account.id.replace(/[^A-Za-z0-9]/g, (c) => `_${c.charCodeAt(0).toString(16)}`)}`;
-}
-
-function load(key, fallback) {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function save(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
 }
