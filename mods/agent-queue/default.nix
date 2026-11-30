@@ -13,5 +13,6 @@ buildMod {
     "queue.js" = ./queue.js;
     "text.js" = ./text.js;
     "tracking.js" = ./tracking.js;
+    "worktree.js" = ./worktree.js;
   };
 }

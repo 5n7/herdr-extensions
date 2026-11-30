@@ -7,9 +7,11 @@ import { h_flex, v_flex } from "gpui-base";
 import {
   agents,
   checking,
+  exec,
   focused,
   nextCommand,
   notify,
+  panes,
   run,
   setAgentOrder,
   setBadge,
@@ -33,9 +35,11 @@ import { RAIL_PX, programIcon, sidebarPx } from "./sidebar.js";
 import { load, save } from "./storage.js";
 import { agentName, agentTitle, duration, kidName, labelsOf, machineOf } from "./text.js";
 import { clearsMark, nextHold, nextSince } from "./tracking.js";
+import { GIT_DIRS_ARGS, isLinked, uncheckedFolders, worktreeBranches } from "./worktree.js";
 
 const FOOTER_POLL_MS = 5_000;
 const READ_TIMEOUT_MS = 3_000;
+const GIT_TIMEOUT_MS = 3_000;
 const CLOCK_TICK_MS = 30_000;
 const FOLDED_KEY = "agent-queue.folded";
 const SINCE_KEY = "agent-queue.since";
@@ -67,6 +71,10 @@ export default class AgentQueue extends View {
     this.footers = {};
     // Addresses whose screen is still being read.
     this.reading = new Set();
+    // Whether each agent folder is a linked worktree, by worktree.js's
+    // folderKey, and the folders still being asked.
+    this.linked = new Map();
+    this.asking = new Set();
     this.held = null;
     // The agent in view at the last render; undefined until the first.
     this.inView = undefined;
@@ -78,8 +86,8 @@ export default class AgentQueue extends View {
     this.queue = null;
     this.act = this.actions();
     if (checking()) return;
-    this.readFooters(cx);
-    cx.timer.every(FOOTER_POLL_MS, (cx) => this.readFooters(cx));
+    this.poll(cx);
+    cx.timer.every(FOOTER_POLL_MS, (cx) => this.poll(cx));
     cx.timer.every(CLOCK_TICK_MS, (cx) => cx.notify());
     cx.spawn(async (cx) => {
       for (;;) this.command(await nextCommand(), cx);
@@ -121,6 +129,11 @@ export default class AgentQueue extends View {
     };
   }
 
+  poll(cx) {
+    this.readFooters(cx);
+    this.checkFolders(cx);
+  }
+
   // A screen not read in time drops its last reading, so nothing stale keeps
   // an agent in Background.
   readFooters(cx) {
@@ -146,6 +159,32 @@ export default class AgentQueue extends View {
       .catch(() => null)
       .finally(() => this.reading.delete(address));
     return Promise.race([read, cx.sleep(READ_TIMEOUT_MS).then(() => null)]);
+  }
+
+  // Asks git once per folder; whether a folder is a linked worktree doesn't
+  // change while it exists. A folder outside git counts as no, and a git that
+  // couldn't run is asked again at the next poll.
+  checkFolders(cx) {
+    const folders = uncheckedFolders(agents(), panes(), this.linked).filter(
+      (folder) => !this.asking.has(folder.key),
+    );
+    for (const { key, cwd, machine } of folders) {
+      this.asking.add(key);
+      cx.spawn(async (cx) => {
+        const linked = await exec("git", GIT_DIRS_ARGS, {
+          cwd,
+          on: machine,
+          timeout: GIT_TIMEOUT_MS,
+        }).then(
+          (result) => result.code === 0 && isLinked(result.stdout),
+          () => null,
+        );
+        this.asking.delete(key);
+        if (linked === null) return;
+        this.linked.set(key, linked);
+        if (linked) cx.notify();
+      });
+    }
   }
 
   command(name, cx) {
@@ -218,6 +257,7 @@ export default class AgentQueue extends View {
       hovered: this.hovered,
       foldedTrees: this.foldedTrees,
       labels: labelsOf(agentList, tabs),
+      branches: worktreeBranches(agentList, panes(), this.linked),
       // The agent in view, and the one an agent view shows, sub-agents included.
       inView: new Set([inView?.address, focused()?.agent].filter(Boolean)),
     };
@@ -437,6 +477,7 @@ function agentRow(entry, look, act) {
   const { t, now } = look;
   const { agent, address } = entry;
   const label = look.labels.get(address);
+  const branch = look.branches.get(address);
   const machine = machineOf(address);
   const inView = look.inView.has(address);
   const quiet = entry.bucket === "idle" && !inView;
@@ -472,6 +513,7 @@ function agentRow(entry, look, act) {
                 .text_color(quiet ? t.muted : t.foreground)
                 .child(agentName(agent)),
             )
+            .when(branch, (el) => el.child(branchTag(address, branch, t)))
             .when(label, (el) =>
               el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(label)),
             )
@@ -494,6 +536,20 @@ function agentRow(entry, look, act) {
         .child(statusMark(entry.bucket, t)),
     )
     .when(meta, (el) => el.child(meta));
+}
+
+function branchTag(address, branch, t) {
+  return h_flex()
+    .id(`branch-${address}`)
+    .flex_none()
+    .max_w(110)
+    .gap(3)
+    .items_center()
+    .text_size(11)
+    .text_color(t.accent)
+    .tooltip(`In the worktree of ${branch}`)
+    .child(svg(`${CHROME_ICONS}/git-branch.svg`).size(11).flex_none())
+    .child(div().min_w(0).truncate().child(branch));
 }
 
 function unreadPill(address, t, act) {
