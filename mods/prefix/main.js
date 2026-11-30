@@ -53,6 +53,14 @@ const ACTIONS = {
     if (latest) run("agent.focus", { terminal: latest.address });
   },
 
+  // Claude Code in a space of its own, where the focused terminal is. Left
+  // unnamed, the space goes by where Claude is, so a session that moves into a
+  // worktree shows up as that worktree under its repository.
+  "claude-space"() {
+    const { space, cwd } = here();
+    run("space.new", { folder: cwd, machine: space?.machine ?? null, argv: ["claude"] });
+  },
+
   "open-url"() {
     openPick("open");
   },
