@@ -10,7 +10,7 @@ import { ago, clock, compactUntil, hiddenAlert, longUntil, onLine, shown, tone }
 import { RAIL_PX, alertDot, findNode, programIcon, sidebarPx } from "./sidebar.js";
 import { load, save } from "./storage.js";
 
-const POLL_MS = 5 * 60_000;
+const POLL_MS = 60_000;
 const ACCOUNTS_KEY = "usage.accounts";
 const OPEN_KEY = "usage.open";
 const COUNTDOWN_MIN_PX = 240;
@@ -24,8 +24,8 @@ export default class Usage extends View {
     this.contentPx = 0;
     if (checking()) return;
     this.poll(cx);
-    cx.timer.every(POLL_MS, (cx) => this.poll(cx));
-    cx.timer.every(60_000, (cx) => {
+    cx.timer.every(POLL_MS, (cx) => {
+      this.poll(cx);
       this.fit();
       cx.notify();
     });
