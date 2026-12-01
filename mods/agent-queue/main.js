@@ -44,6 +44,8 @@ const CLOCK_TICK_MS = 30_000;
 const FOLDED_KEY = "agent-queue.folded";
 const SINCE_KEY = "agent-queue.since";
 const CHROME_ICONS = "mods/workspace-chrome";
+// Wide enough for "59m", so the rows' texts end in one column.
+const DURATION_PX = 24;
 const TITLES = {
   pinned: "Pinned",
   blocked: "Needs you",
@@ -503,7 +505,7 @@ function agentRow(entry, look, act) {
           h_flex()
             .flex_1()
             .min_w(0)
-            .gap(5)
+            .overflow_hidden()
             .items_center()
             .child(
               div()
@@ -513,11 +515,9 @@ function agentRow(entry, look, act) {
                 .text_color(quiet ? t.muted : t.foreground)
                 .child(agentName(agent)),
             )
-            .when(branch, (el) => el.child(branchTag(address, branch, t)))
-            .when(label, (el) =>
-              el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(label)),
-            )
-            .when(entry.marked, (el) => el.child(unreadPill(address, t, act))),
+            .when(branch, (el) => el.child(branchTag(address, branch, t).ml(5)))
+            .when(label, (el) => el.child(rowLabel(label, t)))
+            .when(entry.marked, (el) => el.child(unreadPill(address, t, act).ml(5))),
         )
         .when(machine, (el) =>
           el.child(div().flex_none().text_size(10).text_color(t.dim).child(machine)),
@@ -528,6 +528,8 @@ function agentRow(entry, look, act) {
           el.child(
             div()
               .flex_none()
+              .min_w(DURATION_PX)
+              .text_right()
               .text_size(11)
               .text_color(t.dim)
               .child(duration(now - entry.since)),
@@ -538,10 +540,13 @@ function agentRow(entry, look, act) {
     .when(meta, (el) => el.child(meta));
 }
 
+// Unlike the agent's name beside it, the tag shrinks, down to its icon. Its
+// text grows into the tag rather than shrinking with it: a shrunk text cut
+// itself short, well before the tag's end.
 function branchTag(address, branch, t) {
   return h_flex()
     .id(`branch-${address}`)
-    .flex_none()
+    .min_w(11)
     .max_w(110)
     .gap(3)
     .items_center()
@@ -549,7 +554,17 @@ function branchTag(address, branch, t) {
     .text_color(t.accent)
     .tooltip(`In the worktree of ${branch}`)
     .child(svg(`${CHROME_ICONS}/git-branch.svg`).size(11).flex_none())
-    .child(div().min_w(0).truncate().child(branch));
+    .child(div().flex_1().min_w(0).truncate().child(branch));
+}
+
+// The space before the label is inside it, so a label squeezed out by a branch
+// leaves none behind.
+function rowLabel(label, t) {
+  return div()
+    .flex_1()
+    .min_w(0)
+    .overflow_hidden()
+    .child(div().ml(5).truncate().text_color(t.dim).child(label));
 }
 
 function unreadPill(address, t, act) {
